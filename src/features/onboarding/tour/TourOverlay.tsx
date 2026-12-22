@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text as RNText, View, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MousePointerClick } from 'lucide-react-native';
 import { Button, Text } from '@/components/ui';
-import { colors, radius } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 import { getTourTarget, type TourNode } from './TourTarget';
 import { tourSteps, useTour, type TourScreen, type TourStep } from './tourStore';
 
 const DIM = 'rgba(36,12,20,0.74)';
 const PAD = 8;
+// Seta manuscrita (mesma fonte do nome "Memora"): "~~>" girado para apontar ao destaque.
+const ARROW_W = 40;
+const ARROW_LEN = 72;
+const ARROW_GAP = 8;
 
 interface Rect { x: number; y: number; w: number; h: number }
 
@@ -85,15 +89,32 @@ function Spotlight({ step, index }: { step: TourStep; index: number }) {
     }
   };
 
+  // Lado do destaque em que o cartão (e a seta) ficam: o que tem mais espaço. Sem seta quando o cartão é fixado no rodapé.
+  const side: 'below' | 'above' | null = hole && step.target && step.pin !== 'bottom'
+    ? (size.h - (hole.y + hole.h) >= hole.y ? 'below' : 'above')
+    : null;
+  const arrowSpace = ARROW_LEN + ARROW_GAP;
+
   // Cartão: do lado do destaque com mais espaço; centralizado quando não há destaque.
   const card = (() => {
     if (!size.w) return { opacity: 0 } as const;
     if (!step.target) return { top: 0, bottom: 0, justifyContent: 'center' } as const;
-    if (!hole || step.pin === 'bottom') return { bottom: insets.bottom + 16 } as const;
-    const above = hole.y;
-    const below = size.h - (hole.y + hole.h);
-    return below >= above ? ({ top: hole.y + hole.h + 14 } as const) : ({ bottom: size.h - hole.y + 14 } as const);
+    if (!hole || !side) return { bottom: insets.bottom + 16 } as const;
+    return side === 'below'
+      ? ({ top: hole.y + hole.h + 14 + arrowSpace } as const)
+      : ({ bottom: size.h - hole.y + 14 + arrowSpace } as const);
   })();
+
+  // Seta entre o destaque e o cartão, apontando para o destaque e "balançando" na direção dele.
+  const arrow = hole && side
+    ? {
+        left: Math.min(Math.max(hole.x + hole.w / 2 - ARROW_W / 2, 8), size.w - ARROW_W - 8),
+        top: side === 'below' ? hole.y + hole.h + ARROW_GAP : hole.y - ARROW_GAP - ARROW_LEN,
+        rotate: side === 'below' ? '-90deg' : '90deg',
+        dir: side === 'below' ? -1 : 1,
+      }
+    : null;
+  const arrowShift = pulse.interpolate({ inputRange: [0, 1], outputRange: [0, (arrow?.dir ?? 1) * 6] });
 
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
 
@@ -113,6 +134,17 @@ function Spotlight({ step, index }: { step: TourStep; index: number }) {
             style={[styles.ring, { top: hole.y, left: hole.x, width: hole.w, height: hole.h, opacity: ringOpacity }]}
           />
         </>
+      ) : null}
+
+      {arrow ? (
+        <Animated.View
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.arrow, { left: arrow.left, top: arrow.top, transform: [{ translateY: arrowShift }] }]}
+        >
+          <RNText allowFontScaling={false} numberOfLines={1} style={[styles.arrowText, { transform: [{ rotate: arrow.rotate }] }]}>~~&gt;</RNText>
+        </Animated.View>
       ) : null}
 
       <View style={[styles.cardWrap, card]} pointerEvents="box-none">
@@ -156,6 +188,12 @@ export function TourOverlay({ screen }: { screen: TourScreen }) {
 const styles = StyleSheet.create({
   abs: { position: 'absolute' },
   ring: { position: 'absolute', borderRadius: 18, borderWidth: 2, borderColor: colors.gold },
+  arrow: { position: 'absolute', width: ARROW_W, height: ARROW_LEN },
+  // Caixa pré-rotação (ARROW_LEN x ARROW_W) centrada na caixa visual (ARROW_W x ARROW_LEN) para o giro de 90° não deslocar a seta.
+  arrowText: {
+    position: 'absolute', left: (ARROW_W - ARROW_LEN) / 2, top: (ARROW_LEN - ARROW_W) / 2, width: ARROW_LEN, height: ARROW_W,
+    textAlign: 'center', textAlignVertical: 'center', fontFamily: fonts.handBold, fontSize: 40, lineHeight: ARROW_W, color: colors.gold,
+  },
   cardWrap: { position: 'absolute', left: 16, right: 16 },
   card: {
     padding: 18, borderRadius: radius.lg, backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.line,
