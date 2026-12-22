@@ -1,21 +1,34 @@
+import { useMemo } from 'react';
 import { Svg, Path } from 'react-native-svg';
 import { colors } from '@/theme';
+import { brushArrow, type Pt } from './brushStroke';
 
-const SHAFT = 'M6 93 C4 50 32 21 88 21 L89 26 C42 27 13 54 8 93 Z';
-const BARB_TOP = 'M68 10 L90 23';
-const BARB_BOTTOM = 'M70 41 L90 25';
+interface Props {
+  width: number;
+  height: number;
+  from: Pt;
+  to: Pt;
+  bend: number;
+  seed: number;
+}
 
-/** Seta de pincel em vinho, apontando para a direita. O contorno creme garante leitura sobre o fundo escuro do tour. */
-export function BrushArrow({ size }: { size: number }) {
+/** Seta de pincel em vinho, da cauda (`from`) até a ponta (`to`). O contorno creme garante leitura sobre o fundo escuro do tour. */
+export function BrushArrow({ width, height, from, to, bend, seed }: Props) {
+  const shape = useMemo(
+    () => brushArrow({ x: from.x, y: from.y }, { x: to.x, y: to.y }, bend, seed),
+    [from.x, from.y, to.x, to.y, bend, seed],
+  );
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Path d={SHAFT} fill={colors.cream} stroke={colors.cream} strokeWidth={3.6} strokeLinejoin="round" />
-      <Path d={BARB_TOP} stroke={colors.cream} strokeWidth={8.6} strokeLinecap="round" />
-      <Path d={BARB_BOTTOM} stroke={colors.cream} strokeWidth={8.6} strokeLinecap="round" />
-      <Path d={SHAFT} fill={colors.primary} stroke={colors.primary} strokeWidth={1} strokeLinejoin="round" />
-      <Path d={BARB_TOP} stroke={colors.primary} strokeWidth={5} strokeLinecap="round" />
-      <Path d={BARB_BOTTOM} stroke={colors.primary} strokeWidth={5} strokeLinecap="round" />
-      <Path d="M10 86 C14 56 38 34 84 30" fill="none" stroke={colors.cream} strokeOpacity={0.4} strokeWidth={0.9} strokeLinecap="round" />
+    <Svg width={width} height={height} pointerEvents="none">
+      {shape.fills.map((d, i) => (
+        <Path key={`h${i}`} d={d} fill={colors.cream} stroke={colors.cream} strokeWidth={2.4} strokeLinejoin="round" />
+      ))}
+      {shape.fills.map((d, i) => (
+        <Path key={`f${i}`} d={d} fill={colors.primary} stroke={colors.primary} strokeWidth={0.6} strokeLinejoin="round" />
+      ))}
+      {shape.streaks.map((s, i) => (
+        <Path key={`s${i}`} d={s.d} fill="none" stroke={colors.cream} strokeOpacity={0.4} strokeWidth={0.8} strokeDasharray={s.dash} />
+      ))}
     </Svg>
   );
 }
