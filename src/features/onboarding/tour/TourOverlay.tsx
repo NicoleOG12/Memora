@@ -119,7 +119,7 @@ function Spotlight({ step, index }: { step: TourStep; index: number }) {
     const len = Math.hypot(tip.x - tail.x, tip.y - tail.y) || 1;
     return {
       tip, tail,
-      bend: 0.3 * lean * (side === 'below' ? 1 : -1),
+      bend: 0.34 * lean * (side === 'below' ? 1 : -1),
       seed: index * 7 + 3,
       ux: (tip.x - tail.x) / len,
       uy: (tip.y - tail.y) / len,

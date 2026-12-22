@@ -72,29 +72,29 @@ export function brushArrow(from: Pt, to: Pt, bend: number, seed: number): BrushA
 
   const N = 40;
   const { pts, normals } = quad(from, ctrl, to, N);
-  const maxW = Math.max(4, len * 0.062);
+  const maxW = Math.max(2.6, len * 0.036);
   const widths = pts.map((_, i) => {
     const t = i / N;
-    return maxW * (0.16 + 0.84 * Math.pow(Math.min(1, t / 0.55), 0.8)) * (t > 0.88 ? 0.9 : 1);
+    return maxW * (0.08 + 0.92 * Math.pow(Math.min(1, t / 0.7), 1.2)) * (t > 0.9 ? 0.85 : 1);
   });
-  const fills = [brush(pts, normals, widths, rand, 0.35)];
+  const fills = [brush(pts, normals, widths, rand, 0.18)];
 
   // Farpas da ponta: saem da ponta para trás, abertas para os dois lados.
   const tip = pts[N];
   const prev = pts[N - 2];
   const back = Math.atan2(prev.y - tip.y, prev.x - tip.x);
-  const barbLen = len * 0.27;
+  const barbLen = len * 0.22;
   for (const side of [-1, 1]) {
     const L = barbLen * (0.9 + rand() * 0.25);
-    const ang = back + side * (0.5 + rand() * 0.1);
+    const ang = back + side * (0.44 + rand() * 0.08);
     const end = { x: tip.x + Math.cos(ang) * L, y: tip.y + Math.sin(ang) * L };
     const mid = { x: (tip.x + end.x) / 2 - Math.sin(ang) * L * 0.07 * side, y: (tip.y + end.y) / 2 + Math.cos(ang) * L * 0.07 * side };
     const b = quad(tip, mid, end, 8);
-    fills.push(brush(b.pts, b.normals, b.pts.map((_, i) => maxW * 0.8 * (1 - i / 8) + 0.6), rand, 0.3));
+    fills.push(brush(b.pts, b.normals, b.pts.map((_, i) => maxW * 0.75 * (1 - i / 8) + 0.35), rand, 0.15));
   }
 
   // Fiapos de tinta seca: linhas finas e quebradas ao longo da haste.
-  const streaks = [-0.22, 0.2].map((k, i) => {
+  const streaks = [-0.2].map((k, i) => {
     const from_ = Math.floor(N * (0.12 + rand() * 0.1));
     const to_ = Math.floor(N * (0.8 + rand() * 0.12));
     const line = pts.slice(from_, to_).map((p, j) => {

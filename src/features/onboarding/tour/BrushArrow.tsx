@@ -21,13 +21,13 @@ export function BrushArrow({ width, height, from, to, bend, seed }: Props) {
   return (
     <Svg width={width} height={height} pointerEvents="none">
       {shape.fills.map((d, i) => (
-        <Path key={`h${i}`} d={d} fill={colors.cream} stroke={colors.cream} strokeWidth={2.4} strokeLinejoin="round" />
+        <Path key={`h${i}`} d={d} fill={colors.cream} stroke={colors.cream} strokeWidth={1.6} strokeLinejoin="round" />
       ))}
       {shape.fills.map((d, i) => (
-        <Path key={`f${i}`} d={d} fill={colors.primary} stroke={colors.primary} strokeWidth={0.6} strokeLinejoin="round" />
+        <Path key={`f${i}`} d={d} fill={colors.primary} stroke={colors.primary} strokeWidth={0.4} strokeLinejoin="round" />
       ))}
       {shape.streaks.map((s, i) => (
-        <Path key={`s${i}`} d={s.d} fill="none" stroke={colors.cream} strokeOpacity={0.4} strokeWidth={0.8} strokeDasharray={s.dash} />
+        <Path key={`s${i}`} d={s.d} fill="none" stroke={colors.cream} strokeOpacity={0.35} strokeWidth={0.6} strokeDasharray={s.dash} />
       ))}
     </Svg>
   );
