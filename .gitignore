@@ -39,3 +39,14 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Cloud Functions build/deps
+functions/node_modules/
+functions/lib/
+
+# env local (use .env.example como modelo)
+.env
+
+# Configs nativas do Firebase (contêm chaves; baixe no console ou use EAS file secrets)
+google-services.json
+GoogleService-Info.plist

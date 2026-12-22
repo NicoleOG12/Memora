@@ -1,0 +1,100 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+
+    function roleIn(book) {
+      return signedIn() && book.members.get(request.auth.uid, null) != null
+        ? book.members[request.auth.uid] : null;
+    }
+    function bookData(bookId) { return get(/databases/$(database)/documents/books/$(bookId)).data; }
+    function isMember(bookId) { return roleIn(bookData(bookId)) != null; }
+    function canEdit(bookId) {
+      let r = roleIn(bookData(bookId));
+      return r == 'owner' || r == 'editor';
+    }
+    function isOwner(bookId) { return roleIn(bookData(bookId)) == 'owner'; }
+
+    // ---------- Usuários ----------
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.searchEmail == request.auth.token.email.lower();
+      allow update: if isSelf(uid);
+      allow delete: if isSelf(uid);
+
+      match /notifications/{id} {
+        allow read, update, delete: if isSelf(uid);
+      }
+    }
+
+    // ---------- Livros ----------
+    match /books/{bookId} {
+      // Usa `memberIds` para que a query `where('memberIds', 'array-contains', uid)` seja aceita.
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      // Criação: o criador precisa ser o único membro, como proprietário.
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && request.resource.data.members[request.auth.uid] == 'owner';
+
+      // Proprietário edita tudo, exceto membros/ownerId (alterados só por Cloud Functions).
+      allow update: if signedIn()
+        && resource.data.members.get(request.auth.uid, null) == 'owner'
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.members == resource.data.members
+        && request.resource.data.memberIds == resource.data.memberIds
+        && request.resource.data.get('shareToken', null) == resource.data.get('shareToken', null);
+
+      // Colaborador só atualiza contadores/data (ao criar/remover páginas).
+      allow update: if signedIn()
+        && resource.data.members.get(request.auth.uid, null) == 'editor'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pageCount', 'updatedAt']);
+
+      // Qualquer membro pode favoritar para si mesmo.
+      allow update: if signedIn()
+        && resource.data.members.get(request.auth.uid, null) != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favoriteBy']);
+
+      allow delete: if signedIn() && resource.data.members.get(request.auth.uid, null) == 'owner';
+
+      match /pages/{pageId} {
+        allow read: if isMember(bookId);
+        allow create: if canEdit(bookId)
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.version == 1;
+        // Controle de concorrência otimista: a versão precisa subir exatamente 1.
+        allow update: if canEdit(bookId)
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.version == resource.data.version + 1;
+        allow delete: if canEdit(bookId);
+      }
+
+      // Cápsula do tempo: o conteúdo só pode ser lido a partir de `unlockAt` (exceto pelo autor).
+      match /sealed/{pageId} {
+        allow read: if isMember(bookId)
+          && (resource.data.unlockAt <= request.time.toMillis() || resource.data.createdBy == request.auth.uid);
+        allow create: if canEdit(bookId) && request.resource.data.createdBy == request.auth.uid;
+        allow update, delete: if canEdit(bookId) && resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdBy == request.auth.uid;
+      }
+
+      match /members/{memberId} {
+        allow read: if isMember(bookId);
+        // O proprietário registra a si mesmo na criação; demais via Cloud Functions (Admin SDK).
+        allow create: if signedIn() && memberId == request.auth.uid
+          && request.resource.data.role == 'owner'
+          && roleIn(bookData(bookId)) == 'owner';
+      }
+
+      match /changes/{changeId} {
+        allow read: if isMember(bookId);
+        allow create: if canEdit(bookId) && request.resource.data.authorId == request.auth.uid;
+      }
+    }
+  }
+}
